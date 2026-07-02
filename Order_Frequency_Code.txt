@@ -1,0 +1,108 @@
+Sub Order_Frequency()
+
+    Dim wsData As Worksheet
+    Dim wsOutput As Worksheet
+    Dim lastRow As Long
+    Dim dict As Object
+    Dim i As Long
+    Dim key As String
+    Dim tempArr
+    Dim monthsDiff As Long
+    
+    Set wsData = ActiveWorkbook.Sheets("Data")
+    Set wsOutput = ActiveWorkbook.Sheets("Order_Frequency")
+    Set dict = CreateObject("Scripting.Dictionary")
+    
+    ' Clear output
+    wsOutput.Range("A3:K100000").ClearContents
+    
+    ' Find last row
+    lastRow = wsData.Cells(wsData.Rows.Count, "A").End(xlUp).Row
+    
+    ' Build dictionary
+    ' Store: ULT DUNS, Count, Pieces, Sales, MinDate, MaxDate
+    For i = 3 To lastRow
+        
+        key = wsData.Cells(i, 1).Value & "|" & wsData.Cells(i, 2).Value
+        
+        If dict.Exists(key) Then
+            
+            tempArr = dict(key)
+            
+            tempArr(1) = tempArr(1) + 1
+            tempArr(2) = tempArr(2) + wsData.Cells(i, 8).Value
+            tempArr(3) = tempArr(3) + wsData.Cells(i, 9).Value
+            
+            If wsData.Cells(i, 4).Value < tempArr(4) Then
+                tempArr(4) = wsData.Cells(i, 4).Value
+            End If
+            
+            If wsData.Cells(i, 4).Value > tempArr(5) Then
+                tempArr(5) = wsData.Cells(i, 4).Value
+            End If
+            
+            dict(key) = tempArr
+            
+        Else
+            
+            dict.Add key, Array( _
+                wsData.Cells(i, 3).Value, _
+                1, _
+                wsData.Cells(i, 8).Value, _
+                wsData.Cells(i, 9).Value, _
+                wsData.Cells(i, 4).Value, _
+                wsData.Cells(i, 4).Value)
+            
+        End If
+        
+    Next i
+    
+    ' Output
+    Dim outputRow As Long
+    outputRow = 3
+    
+    Dim arr
+    For Each arr In dict.Keys
+        
+        tempArr = dict(arr)
+        
+        Dim splitKey
+        splitKey = Split(arr, "|")
+        
+        wsOutput.Cells(outputRow, 1).Value = splitKey(0) ' Customer
+        wsOutput.Cells(outputRow, 2).Value = splitKey(1) ' Customer #
+        wsOutput.Cells(outputRow, 3).Value = tempArr(0)  ' ? ULT DUNS
+        
+        wsOutput.Cells(outputRow, 4).Value = tempArr(1)
+        wsOutput.Cells(outputRow, 5).Value = tempArr(1) / 15
+        wsOutput.Cells(outputRow, 6).Value = tempArr(2)
+        wsOutput.Cells(outputRow, 7).Value = tempArr(3)
+        wsOutput.Cells(outputRow, 8).Value = tempArr(4)
+        wsOutput.Cells(outputRow, 9).Value = tempArr(5)
+        
+        ' Active months
+        monthsDiff = DateDiff("m", tempArr(4), tempArr(5)) + 1
+        wsOutput.Cells(outputRow, 10).Value = monthsDiff
+        
+        ' Frequency %
+        If monthsDiff > 0 Then
+            wsOutput.Cells(outputRow, 11).Value = tempArr(1) / monthsDiff
+        Else
+            wsOutput.Cells(outputRow, 11).Value = 0
+        End If
+        
+        outputRow = outputRow + 1
+        
+    Next arr
+
+    ' Formatting
+    wsOutput.Range("E3:E" & outputRow - 1).NumberFormat = "0.00%"
+    wsOutput.Range("G3:G" & outputRow - 1).NumberFormat = "$#,##0.00"
+    wsOutput.Range("H3:I" & outputRow - 1).NumberFormat = "mm/dd/yyyy"
+    wsOutput.Range("K3:K" & outputRow - 1).NumberFormat = "0"
+    wsOutput.Range("K3:K" & outputRow - 1).NumberFormat = "0.00%"
+
+    MsgBox "Order Frequency Analysis Completed", vbInformation
+
+End Sub
+
